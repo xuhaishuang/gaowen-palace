@@ -1,0 +1,1400 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>倩倩的高雯女王宫殿 👑</title>
+<style>
+  :root {
+    --gold: #e8c860;
+    --gold-dark: #c49a38;
+    --pink: #f5c0d0;
+    --purple: #c8b8e8;
+    --dark: #12081a;
+    --cream: #faf0e8;
+    --red: #c04050;
+    --bg-panel: rgba(18,8,26,0.92);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    overflow:hidden;
+    background:#12081a;
+    font-family:'PingFang SC','Microsoft YaHei','Helvetica Neue',sans-serif;
+    -webkit-tap-highlight-color:transparent;
+    -webkit-user-select:none;
+    user-select:none;
+    touch-action:manipulation;
+  }
+  canvas { display:block; }
+
+  /* 加载画面 */
+  #loading {
+    position:fixed; inset:0; z-index:100;
+    background:linear-gradient(135deg, #12081a 0%, #1a1030 50%, #0d0520 100%);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    transition:opacity 0.6s, visibility 0.6s;
+  }
+  #loading.hidden { opacity:0; visibility:hidden; pointer-events:none; }
+  #loading .crown {
+    font-size:64px;
+    animation:crownFloat 1.5s ease-in-out infinite;
+  }
+  @keyframes crownFloat {
+    0%,100% { transform:translateY(0) scale(1); }
+    50% { transform:translateY(-16px) scale(1.1); }
+  }
+  #loading .title {
+    color:var(--gold);
+    font-size:22px;
+    font-weight:bold;
+    margin-top:16px;
+    letter-spacing:4px;
+  }
+  #loading .subtitle {
+    color:#c8b8e8;
+    font-size:13px;
+    margin-top:8px;
+    opacity:0.7;
+  }
+  #loading .spinner {
+    margin-top:24px;
+    width:36px; height:36px;
+    border:3px solid rgba(232,200,96,0.2);
+    border-top-color:var(--gold);
+    border-radius:50%;
+    animation:spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  /* UI 浮层容器 */
+  #ui-layer {
+    position:fixed; inset:0; z-index:10;
+    pointer-events:none;
+    display:flex; flex-direction:column;
+  }
+  #ui-layer > * { pointer-events:auto; }
+
+  /* 标题栏 */
+  #title-bar {
+    position:fixed; top:0; left:0; right:0; z-index:20;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:12px 20px;
+    background:linear-gradient(180deg, rgba(18,8,26,0.95) 0%, rgba(18,8,26,0) 100%);
+    pointer-events:none;
+  }
+  #title-bar > * { pointer-events:auto; }
+  #title-bar .name {
+    color:var(--gold);
+    font-size:18px;
+    font-weight:bold;
+    letter-spacing:3px;
+    text-shadow:0 0 20px rgba(232,200,96,0.5);
+  }
+
+  /* 好感度 */
+  #heart-meter {
+    display:flex; align-items:center; gap:6px;
+    background:var(--bg-panel);
+    border:1px solid rgba(232,200,96,0.3);
+    border-radius:20px;
+    padding:6px 14px;
+    backdrop-filter:blur(10px);
+  }
+  #heart-meter .hearts {
+    display:flex; gap:2px;
+    font-size:16px;
+    transition:transform 0.3s;
+  }
+  #heart-meter .count {
+    color:var(--pink);
+    font-size:14px;
+    font-weight:bold;
+    min-width:24px;
+  }
+
+  /* 语录按钮 */
+  #quote-btn {
+    position:fixed; top:80px; right:16px; z-index:20;
+    width:46px; height:46px;
+    border-radius:50%;
+    background:var(--bg-panel);
+    border:1.5px solid rgba(232,200,96,0.4);
+    color:var(--gold);
+    font-size:20px;
+    cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    transition:all 0.3s;
+    backdrop-filter:blur(10px);
+    pointer-events:auto;
+  }
+  #quote-btn:hover {
+    border-color:var(--gold);
+    box-shadow:0 0 24px rgba(232,200,96,0.3);
+    transform:scale(1.1);
+  }
+  #quote-btn:active { transform:scale(0.9); }
+  #quote-btn .badge {
+    position:absolute; top:-4px; right:-4px;
+    width:18px; height:18px;
+    border-radius:50%;
+    background:var(--red);
+    color:#fff;
+    font-size:10px;
+    display:flex; align-items:center; justify-content:center;
+  }
+
+  /* 语录面板 */
+  #quote-panel {
+    position:fixed; top:0; right:0; bottom:0; z-index:30;
+    width:min(340px, 85vw);
+    background:var(--bg-panel);
+    border-left:1px solid rgba(232,200,96,0.2);
+    transform:translateX(100%);
+    transition:transform 0.4s cubic-bezier(0.4,0,0.2,1);
+    display:flex; flex-direction:column;
+    backdrop-filter:blur(20px);
+  }
+  #quote-panel.open { transform:translateX(0); }
+  #quote-panel .panel-header {
+    padding:20px;
+    border-bottom:1px solid rgba(232,200,96,0.2);
+    display:flex; align-items:center; justify-content:space-between;
+  }
+  #quote-panel .panel-header h3 {
+    color:var(--gold);
+    font-size:18px;
+    letter-spacing:2px;
+  }
+  #quote-panel .close-btn {
+    width:32px; height:32px;
+    border-radius:50%;
+    background:rgba(255,255,255,0.1);
+    border:none;
+    color:#ccc;
+    font-size:18px;
+    cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    transition:all 0.2s;
+  }
+  #quote-panel .close-btn:hover { background:rgba(255,255,255,0.2); color:#fff; }
+  #quote-panel .quote-list {
+    flex:1; overflow-y:auto;
+    padding:16px;
+    display:flex; flex-direction:column; gap:10px;
+  }
+  #quote-panel .quote-card {
+    padding:14px 16px;
+    border-radius:12px;
+    border:1px solid rgba(232,200,96,0.15);
+    background:rgba(255,255,255,0.03);
+  }
+  #quote-panel .quote-card.locked {
+    opacity:0.35;
+    filter:grayscale(0.5);
+  }
+  #quote-panel .quote-card .q-text {
+    color:#e8d8f0;
+    font-size:14px;
+    line-height:1.6;
+  }
+  #quote-panel .quote-card.locked .q-text {
+    color:#666;
+    font-style:italic;
+  }
+  #quote-panel .q-progress {
+    color:var(--gold);
+    font-size:13px;
+    text-align:center;
+    padding:8px;
+    opacity:0.7;
+  }
+
+  /* 面板遮罩 */
+  #panel-overlay {
+    position:fixed; inset:0; z-index:25;
+    background:rgba(0,0,0,0.4);
+    opacity:0; visibility:hidden;
+    transition:all 0.3s;
+    pointer-events:none;
+  }
+  #panel-overlay.show { opacity:1; visibility:visible; pointer-events:auto; }
+
+  /* 对话气泡 */
+  #dialogue-bubble {
+    position:fixed; z-index:15;
+    max-width:280px;
+    padding:14px 18px;
+    background:rgba(30,10,40,0.94);
+    border:1.5px solid rgba(232,200,96,0.4);
+    border-radius:18px 18px 18px 4px;
+    color:#f0e0f8;
+    font-size:15px;
+    line-height:1.5;
+    opacity:0;
+    transform:translateY(10px) scale(0.9);
+    transition:all 0.35s cubic-bezier(0.34,1.56,0.64,1);
+    pointer-events:none;
+    backdrop-filter:blur(10px);
+    box-shadow:0 8px 32px rgba(0,0,0,0.5), 0 0 20px rgba(232,200,96,0.1);
+  }
+  #dialogue-bubble.show {
+    opacity:1;
+    transform:translateY(0) scale(1);
+  }
+  #dialogue-bubble::after {
+    content:'';
+    position:absolute; bottom:-8px; left:20px;
+    width:16px; height:16px;
+    background:rgba(30,10,40,0.94);
+    border-right:1.5px solid rgba(232,200,96,0.4);
+    border-bottom:1.5px solid rgba(232,200,96,0.4);
+    transform:rotate(45deg);
+  }
+
+  /* 互动提示 */
+  #interact-hint {
+    position:fixed; bottom:40px; left:50%; z-index:15;
+    transform:translateX(-50%);
+    color:rgba(255,255,255,0.7);
+    font-size:13px;
+    letter-spacing:2px;
+    opacity:0;
+    transition:opacity 0.8s;
+    pointer-events:none;
+    text-align:center;
+  }
+  #interact-hint.show { opacity:1; }
+
+  /* 彩蛋特效 */
+  .confetti-particle {
+    position:fixed; z-index:50;
+    font-size:24px;
+    pointer-events:none;
+    animation:confettiFall 2s ease-out forwards;
+  }
+  @keyframes confettiFall {
+    0% { transform:translateY(0) rotate(0deg) scale(1); opacity:1; }
+    100% { transform:translateY(100vh) rotate(720deg) scale(0); opacity:0; }
+  }
+
+  /* 滚动条 */
+  ::-webkit-scrollbar { width:4px; }
+  ::-webkit-scrollbar-track { background:transparent; }
+  ::-webkit-scrollbar-thumb { background:rgba(232,200,96,0.3); border-radius:2px; }
+
+  /* 响应式 */
+  @media (max-width:640px) {
+    #title-bar { padding:10px 14px; }
+    #title-bar .name { font-size:15px; letter-spacing:1px; }
+    #quote-btn { top:70px; right:10px; width:40px; height:40px; font-size:18px; }
+    #dialogue-bubble { max-width:220px; font-size:13px; padding:10px 14px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- 加载画面 -->
+<div id="loading">
+  <div class="crown">👑</div>
+  <div class="title">高雯女王宫殿</div>
+  <div class="subtitle">为倩倩打造的专属互动空间</div>
+  <div class="spinner"></div>
+</div>
+
+<!-- UI 层 -->
+<div id="ui-layer">
+  <div id="title-bar">
+    <span class="name">👑 倩倩的高雯女王宫殿</span>
+    <div id="heart-meter">
+      <span class="hearts" id="heart-icons">🤍🤍🤍🤍🤍</span>
+      <span class="count" id="heart-count">0</span>
+    </div>
+  </div>
+</div>
+
+<button id="quote-btn" title="女王语录">💬<span class="badge" id="quote-badge" style="display:none">0</span></button>
+
+<div id="panel-overlay"></div>
+<div id="quote-panel">
+  <div class="panel-header">
+    <h3>👸 女王语录集</h3>
+    <button class="close-btn" id="close-quote-panel">✕</button>
+  </div>
+  <div class="q-progress" id="q-progress">已收集 0 / 8</div>
+  <div class="quote-list" id="quote-list"></div>
+</div>
+
+<div id="dialogue-bubble"></div>
+<div id="interact-hint">👆 点击高雯女王与她互动</div>
+
+<script type="importmap">
+{"imports":{
+  "three":"https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"
+}}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+// ============ DOM 引用 ============
+const loading = document.getElementById('loading');
+const dialogueBubble = document.getElementById('dialogue-bubble');
+const interactHint = document.getElementById('interact-hint');
+const heartIcons = document.getElementById('heart-icons');
+const heartCount = document.getElementById('heart-count');
+const quoteBtn = document.getElementById('quote-btn');
+const quotePanel = document.getElementById('quote-panel');
+const quoteList = document.getElementById('quote-list');
+const quoteBadge = document.getElementById('quote-badge');
+const qProgress = document.getElementById('q-progress');
+const panelOverlay = document.getElementById('panel-overlay');
+const closeQuotePanel = document.getElementById('close-quote-panel');
+
+// ============ 场景初始化 ============
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#12081a');
+scene.fog = new THREE.FogExp2('#1a1028', 0.00004);
+
+const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.3, 30);
+camera.position.set(3.5, 2.2, 5.5);
+camera.lookAt(0, 1.3, -1.5);
+
+// 后处理
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight), 0.5, 0.2, 0.85
+);
+bloomPass.threshold = 0.6;
+bloomPass.strength = 0.22;
+bloomPass.radius = 0.8;
+composer.addPass(bloomPass);
+
+// ============ 灯光 ============
+const ambientLight = new THREE.AmbientLight('#2a1835', 0.9);
+scene.add(ambientLight);
+
+const mainLight = new THREE.DirectionalLight('#ffeedd', 5);
+mainLight.position.set(3, 6, 2);
+mainLight.castShadow = true;
+mainLight.shadow.mapSize.width = 2048;
+mainLight.shadow.mapSize.height = 2048;
+mainLight.shadow.camera.near = 0.5;
+mainLight.shadow.camera.far = 20;
+mainLight.shadow.camera.left = -6;
+mainLight.shadow.camera.right = 6;
+mainLight.shadow.camera.top = 6;
+mainLight.shadow.camera.bottom = -1;
+mainLight.shadow.bias = -0.0003;
+scene.add(mainLight);
+
+const fillLight = new THREE.DirectionalLight('#c8b8e8', 1.5);
+fillLight.position.set(-2, 3, -1);
+scene.add(fillLight);
+
+// 镜子区域暖光
+const mirrorLight = new THREE.PointLight('#fff8e0', 12, 5, 2);
+mirrorLight.position.set(0, 2.2, -2.4);
+mirrorLight.castShadow = true;
+mirrorLight.shadow.mapSize.width = 1024;
+mirrorLight.shadow.mapSize.height = 1024;
+mirrorLight.shadow.bias = -0.0004;
+scene.add(mirrorLight);
+
+// 台灯光源
+const tableLight = new THREE.PointLight('#ffccaa', 4, 3, 2);
+tableLight.position.set(0.3, 1.1, -2.0);
+scene.add(tableLight);
+
+// ============ 材质库 ============
+const matFloor = new THREE.MeshStandardMaterial({ color:'#1a1020', roughness:0.4, metalness:0.1 });
+const matWall = new THREE.MeshStandardMaterial({ color:'#3a2848', roughness:0.7, metalness:0.05 });
+const matGold = new THREE.MeshStandardMaterial({ color:'#e8c860', roughness:0.25, metalness:0.9 });
+const matGoldDark = new THREE.MeshStandardMaterial({ color:'#c49a38', roughness:0.3, metalness:0.8 });
+const matCream = new THREE.MeshStandardMaterial({ color:'#faf0e8', roughness:0.35, metalness:0.1 });
+const matWood = new THREE.MeshStandardMaterial({ color:'#3d2818', roughness:0.6, metalness:0.05 });
+const matRedCarpet = new THREE.MeshStandardMaterial({ color:'#c04050', roughness:0.8, metalness:0 });
+const matPink = new THREE.MeshStandardMaterial({ color:'#f0c0d0', roughness:0.5, metalness:0.05 });
+const matDressRed = new THREE.MeshStandardMaterial({ color:'#8b1a2b', roughness:0.4, metalness:0.15 });
+const matDressDark = new THREE.MeshStandardMaterial({ color:'#5a1020', roughness:0.45, metalness:0.1 });
+const matSkin = new THREE.MeshStandardMaterial({ color:'#f5d5c0', roughness:0.6, metalness:0 });
+const matHair = new THREE.MeshStandardMaterial({ color:'#1a0810', roughness:0.5, metalness:0.1 });
+const matHairHighlight = new THREE.MeshStandardMaterial({ color:'#2a1520', roughness:0.45, metalness:0.15 });
+const matEyeWhite = new THREE.MeshStandardMaterial({ color:'#ffffff', roughness:0.1, metalness:0 });
+const matEyePupil = new THREE.MeshStandardMaterial({ color:'#0a0508', roughness:0.1, metalness:0.3 });
+const matLip = new THREE.MeshStandardMaterial({ color:'#d46070', roughness:0.3, metalness:0 });
+const matBulbOff = new THREE.MeshStandardMaterial({ color:'#ffe8c0', roughness:0.2, metalness:0.1, emissive:'#ffe8c0', emissiveIntensity:0.15 });
+const matBulbOn = new THREE.MeshStandardMaterial({ color:'#fffbe8', roughness:0.1, metalness:0.05, emissive:'#fffbe8', emissiveIntensity:1.8 });
+const matMirror = new THREE.MeshStandardMaterial({ color:'#d8dce8', roughness:0.08, metalness:0.9 });
+const matStool = new THREE.MeshStandardMaterial({ color:'#d4a0a8', roughness:0.5, metalness:0.1 });
+
+// ============ 场景构建 ============
+
+// -- 地板 --
+const floorGeo = new THREE.BoxGeometry(8, 0.15, 6.5);
+const floor = new THREE.Mesh(floorGeo, matFloor);
+floor.position.set(0, -0.075, -0.5);
+floor.receiveShadow = true;
+scene.add(floor);
+
+// -- 红毯 --
+const carpetGeo = new THREE.PlaneGeometry(1.6, 3.5);
+const carpet = new THREE.Mesh(carpetGeo, matRedCarpet);
+carpet.rotation.x = -Math.PI / 2;
+carpet.position.set(0, 0.01, -1.8);
+carpet.receiveShadow = true;
+scene.add(carpet);
+
+// -- 后墙 --
+const backWallGeo = new THREE.PlaneGeometry(8, 4.5);
+const backWall = new THREE.Mesh(backWallGeo, matWall);
+backWall.position.set(0, 2.25, -3.2);
+backWall.receiveShadow = true;
+scene.add(backWall);
+
+// -- 左墙 --
+const leftWallGeo = new THREE.PlaneGeometry(6.5, 4.5);
+const leftWall = new THREE.Mesh(leftWallGeo, matWall);
+leftWall.position.set(-4, 2.25, -0.5);
+leftWall.rotation.y = Math.PI / 2;
+leftWall.receiveShadow = true;
+scene.add(leftWall);
+
+// -- 右墙 --
+const rightWallGeo = new THREE.PlaneGeometry(6.5, 4.5);
+const rightWall = new THREE.Mesh(rightWallGeo, matWall);
+rightWall.position.set(4, 2.25, -0.5);
+rightWall.rotation.y = -Math.PI / 2;
+rightWall.receiveShadow = true;
+scene.add(rightWall);
+
+// -- 天花板 --
+const ceilingGeo = new THREE.PlaneGeometry(8, 6.5);
+const ceiling = new THREE.Mesh(ceilingGeo, new THREE.MeshStandardMaterial({ color:'#1a1028', roughness:0.7 }));
+ceiling.rotation.x = Math.PI / 2;
+ceiling.position.set(0, 4.5, -0.5);
+scene.add(ceiling);
+
+// -- 墙裙装饰条 --
+function createWainscot(x, z, rotY, w) {
+  const geo = new THREE.BoxGeometry(w || 8, 0.06, 0.12);
+  const mesh = new THREE.Mesh(geo, matGoldDark);
+  mesh.position.set(x, 1.2, z);
+  mesh.rotation.y = rotY || 0;
+  mesh.receiveShadow = true;
+  mesh.castShadow = true;
+  return mesh;
+}
+scene.add(createWainscot(0, -3.12, 0));
+scene.add(createWainscot(-3.94, -0.5, Math.PI/2, 6.5));
+scene.add(createWainscot(3.94, -0.5, -Math.PI/2, 6.5));
+
+// ============ 梳妆台 + 镜子 ============
+const vanityGroup = new THREE.Group();
+vanityGroup.name = 'vanity';
+
+// 桌面
+const tableTopGeo = new THREE.BoxGeometry(1.8, 0.08, 0.7);
+const tableTop = new THREE.Mesh(tableTopGeo, matWood);
+tableTop.position.set(0, 0.85, -2.5);
+tableTop.castShadow = true;
+tableTop.receiveShadow = true;
+vanityGroup.add(tableTop);
+
+// 桌腿
+for (let lx = -0.7; lx <= 0.7; lx += 1.4) {
+  for (let lz = -0.25; lz <= 0.25; lz += 0.5) {
+    const legGeo = new THREE.CylinderGeometry(0.05, 0.06, 0.85, 12);
+    const leg = new THREE.Mesh(legGeo, matGoldDark);
+    leg.position.set(lx, 0.42, -2.5 + lz);
+    leg.castShadow = true;
+    vanityGroup.add(leg);
+  }
+}
+
+// 桌面装饰条
+const tableTrimGeo = new THREE.BoxGeometry(1.85, 0.04, 0.75);
+const tableTrim = new THREE.Mesh(tableTrimGeo, matGold);
+tableTrim.position.set(0, 0.9, -2.5);
+vanityGroup.add(tableTrim);
+
+// 镜子框架
+const mirrorFrameGeo = new THREE.BoxGeometry(1.5, 2.2, 0.08);
+const mirrorFrame = new THREE.Mesh(mirrorFrameGeo, matGold);
+mirrorFrame.position.set(0, 2.05, -2.78);
+vanityGroup.add(mirrorFrame);
+
+// 镜面
+const mirrorGlassGeo = new THREE.PlaneGeometry(1.25, 1.9);
+const mirrorGlass = new THREE.Mesh(mirrorGlassGeo, matMirror);
+mirrorGlass.position.set(0, 2.05, -2.82);
+vanityGroup.add(mirrorGlass);
+
+// 镜框顶部装饰
+const frameTopGeo = new THREE.BoxGeometry(1.6, 0.1, 0.12);
+const frameTop = new THREE.Mesh(frameTopGeo, matGold);
+frameTop.position.set(0, 3.18, -2.78);
+vanityGroup.add(frameTop);
+
+// 镜框底部装饰
+const frameBotGeo = new THREE.BoxGeometry(1.6, 0.1, 0.12);
+const frameBot = new THREE.Mesh(frameBotGeo, matGold);
+frameBot.position.set(0, 0.92, -2.78);
+vanityGroup.add(frameBot);
+
+// 顶部皇冠装饰
+const crownDecoGeo = new THREE.ConeGeometry(0.15, 0.25, 6);
+const crownDeco = new THREE.Mesh(crownDecoGeo, matGold);
+crownDeco.position.set(0, 3.4, -2.78);
+vanityGroup.add(crownDeco);
+
+// -- 镜子灯泡 --
+const bulbs = [];
+const bulbCount = 8;
+for (let i = 0; i < bulbCount; i++) {
+  const angle = (i / (bulbCount - 1)) * Math.PI;
+  const bx = Math.cos(angle) * 0.85;
+  const by = 1.0 + (i / (bulbCount - 1)) * 2.1;
+  const bulbGeo = new THREE.SphereGeometry(0.06, 16, 16);
+  const bulb = new THREE.Mesh(bulbGeo, matBulbOn.clone());
+  bulb.position.set(bx, by, -2.72);
+  bulb.userData = { baseIntensity: 1.4 + Math.random() * 0.4, phase: Math.random() * Math.PI * 2 };
+  vanityGroup.add(bulb);
+  bulbs.push(bulb);
+}
+// 另一侧灯泡
+for (let i = 0; i < bulbCount; i++) {
+  const angle = (i / (bulbCount - 1)) * Math.PI;
+  const bx = -Math.cos(angle) * 0.85;
+  const by = 1.0 + (i / (bulbCount - 1)) * 2.1;
+  const bulbGeo = new THREE.SphereGeometry(0.06, 16, 16);
+  const bulb = new THREE.Mesh(bulbGeo, matBulbOn.clone());
+  bulb.position.set(bx, by, -2.72);
+  bulb.userData = { baseIntensity: 1.4 + Math.random() * 0.4, phase: Math.random() * Math.PI * 2 };
+  vanityGroup.add(bulb);
+  bulbs.push(bulb);
+}
+
+// 顶部灯泡
+for (let i = 0; i < 5; i++) {
+  const bx = -0.6 + i * 0.3;
+  const bulbGeo = new THREE.SphereGeometry(0.06, 16, 16);
+  const bulb = new THREE.Mesh(bulbGeo, matBulbOn.clone());
+  bulb.position.set(bx, 3.15, -2.72);
+  bulb.userData = { baseIntensity: 1.4 + Math.random() * 0.4, phase: Math.random() * Math.PI * 2 };
+  vanityGroup.add(bulb);
+  bulbs.push(bulb);
+}
+
+scene.add(vanityGroup);
+
+// -- 梳妆台小物件 --
+// 香水瓶
+function createPerfumeBottle(x, z, color, h) {
+  const group = new THREE.Group();
+  const bodyGeo = new THREE.CylinderGeometry(0.05, 0.07, h || 0.25, 12);
+  const body = new THREE.Mesh(bodyGeo, new THREE.MeshStandardMaterial({ color, roughness:0.2, metalness:0.3 }));
+  body.position.y = (h || 0.25) / 2;
+  group.add(body);
+  const capGeo = new THREE.CylinderGeometry(0.04, 0.05, 0.08, 12);
+  const cap = new THREE.Mesh(capGeo, matGold);
+  cap.position.y = (h || 0.25) + 0.04;
+  group.add(cap);
+  group.position.set(x, 0.9, z);
+  return group;
+}
+scene.add(createPerfumeBottle(0.45, -2.35, '#f8d0e0', 0.2));
+scene.add(createPerfumeBottle(0.55, -2.55, '#d0e0f8', 0.22));
+scene.add(createPerfumeBottle(-0.4, -2.4, '#e8d0f0', 0.18));
+
+// 小皇冠摆件
+const crownStandGeo = new THREE.CylinderGeometry(0.04, 0.05, 0.15, 8);
+const crownStand = new THREE.Mesh(crownStandGeo, matGold);
+crownStand.position.set(-0.5, 0.97, -2.55);
+scene.add(crownStand);
+const miniCrownGeo = new THREE.ConeGeometry(0.08, 0.12, 8);
+const miniCrown = new THREE.Mesh(miniCrownGeo, matGold);
+miniCrown.position.set(-0.5, 1.08, -2.55);
+scene.add(miniCrown);
+
+// ============ 高雯角色模型 ============
+const gaoWenGroup = new THREE.Group();
+gaoWenGroup.name = 'gaoWen';
+gaoWenGroup.position.set(0.4, 0, -1.7);
+
+// -- 裙子（底层）--
+const skirtGeo = new THREE.ConeGeometry(0.28, 0.7, 24, 8);
+const skirt = new THREE.Mesh(skirtGeo, matDressRed);
+skirt.position.y = 0.35;
+skirt.castShadow = true;
+gaoWenGroup.add(skirt);
+
+// 裙子外层褶皱
+const skirtOverlayGeo = new THREE.ConeGeometry(0.3, 0.6, 20, 8);
+const skirtOverlay = new THREE.Mesh(skirtOverlayGeo, matDressDark);
+skirtOverlay.position.y = 0.42;
+skirtOverlay.castShadow = true;
+gaoWenGroup.add(skirtOverlay);
+
+// -- 上半身 --
+const torsoGeo = new THREE.CapsuleGeometry(0.12, 0.25, 8, 16);
+const torso = new THREE.Mesh(torsoGeo, matDressRed);
+torso.position.y = 0.82;
+torso.castShadow = true;
+gaoWenGroup.add(torso);
+
+// 腰部金色腰带
+const beltGeo = new THREE.TorusGeometry(0.13, 0.025, 8, 20);
+const belt = new THREE.Mesh(beltGeo, matGold);
+belt.position.y = 0.72;
+belt.rotation.x = Math.PI / 2;
+gaoWenGroup.add(belt);
+
+// -- 脖子 --
+const neckGeo = new THREE.CylinderGeometry(0.05, 0.06, 0.13, 12);
+const neck = new THREE.Mesh(neckGeo, matSkin);
+neck.position.y = 1.0;
+gaoWenGroup.add(neck);
+
+// -- 头部 --
+const headGeo = new THREE.SphereGeometry(0.18, 32, 32);
+const head = new THREE.Mesh(headGeo, matSkin);
+head.position.y = 1.2;
+head.scale.set(1, 1.08, 0.95);
+head.name = 'head';
+gaoWenGroup.add(head);
+
+// -- 眼睛 --
+const eyeGeo = new THREE.SphereGeometry(0.04, 16, 16);
+const pupilGeo = new THREE.SphereGeometry(0.025, 12, 12);
+
+for (let side = -1; side <= 1; side += 2) {
+  const eyeWhite = new THREE.Mesh(eyeGeo, matEyeWhite);
+  eyeWhite.position.set(side * 0.06, 1.25, 0.14);
+  gaoWenGroup.add(eyeWhite);
+
+  const pupil = new THREE.Mesh(pupilGeo, matEyePupil);
+  pupil.position.set(side * 0.06, 1.25, 0.165);
+  gaoWenGroup.add(pupil);
+}
+
+// -- 嘴巴 --
+const mouthGeo = new THREE.SphereGeometry(0.025, 12, 8);
+const mouth = new THREE.Mesh(mouthGeo, matLip);
+mouth.position.set(0, 1.16, 0.16);
+mouth.scale.set(1.5, 0.6, 0.3);
+gaoWenGroup.add(mouth);
+
+// -- 腮红 --
+for (let side = -1; side <= 1; side += 2) {
+  const blushGeo = new THREE.SphereGeometry(0.035, 12, 12);
+  const blush = new THREE.Mesh(blushGeo, new THREE.MeshStandardMaterial({
+    color:'#f0a0b0', roughness:0.3, metalness:0, transparent:true, opacity:0.5
+  }));
+  blush.position.set(side * 0.09, 1.19, 0.13);
+  gaoWenGroup.add(blush);
+}
+
+// -- 头发 --
+const hairGroup = new THREE.Group();
+hairGroup.name = 'hair';
+// 后脑勺发量
+const hairBackGeo = new THREE.SphereGeometry(0.2, 24, 24);
+const hairBack = new THREE.Mesh(hairBackGeo, matHair);
+hairBack.position.set(0, 1.28, -0.06);
+hairBack.scale.set(1.05, 0.9, 0.6);
+hairGroup.add(hairBack);
+
+// 头顶发量
+const hairTopGeo = new THREE.SphereGeometry(0.19, 24, 24);
+const hairTop = new THREE.Mesh(hairTopGeo, matHair);
+hairTop.position.set(0, 1.34, 0.02);
+hairTop.scale.set(1.02, 0.5, 0.9);
+hairGroup.add(hairTop);
+
+// 长卷发 - 背后流动
+const longHairGeo = new THREE.CylinderGeometry(0.08, 0.18, 0.9, 16, 8);
+const longHair = new THREE.Mesh(longHairGeo, matHair);
+longHair.position.set(0, 0.85, -0.1);
+longHair.rotation.x = 0.15;
+hairGroup.add(longHair);
+
+// 左侧发丝
+const hairLeftGeo = new THREE.CylinderGeometry(0.04, 0.07, 0.65, 12);
+const hairLeft = new THREE.Mesh(hairLeftGeo, matHairHighlight);
+hairLeft.position.set(-0.14, 0.95, 0.04);
+hairLeft.rotation.z = 0.35;
+hairLeft.rotation.x = 0.1;
+hairGroup.add(hairLeft);
+
+// 右侧发丝
+const hairRightGeo = new THREE.CylinderGeometry(0.04, 0.07, 0.65, 12);
+const hairRight = new THREE.Mesh(hairRightGeo, matHairHighlight);
+hairRight.position.set(0.14, 0.95, 0.04);
+hairRight.rotation.z = -0.35;
+hairRight.rotation.x = 0.1;
+hairGroup.add(hairRight);
+
+// 额前刘海
+const bangsGeo = new THREE.BoxGeometry(0.3, 0.1, 0.12);
+const bangs = new THREE.Mesh(bangsGeo, matHair);
+bangs.position.set(0, 1.32, 0.14);
+hairGroup.add(bangs);
+
+gaoWenGroup.add(hairGroup);
+
+// -- 小王冠 --
+const crownGroup = new THREE.Group();
+crownGroup.position.y = 1.42;
+const crownRingGeo = new THREE.TorusGeometry(0.1, 0.02, 8, 20);
+const crownRing = new THREE.Mesh(crownRingGeo, matGold);
+crownRing.rotation.x = Math.PI / 2;
+crownGroup.add(crownRing);
+
+for (let i = 0; i < 5; i++) {
+  const spikeGeo = new THREE.ConeGeometry(0.025, 0.1, 6);
+  const spike = new THREE.Mesh(spikeGeo, matGold);
+  const angle = (i / 5) * Math.PI * 2;
+  spike.position.set(Math.cos(angle) * 0.1, 0.05, Math.sin(angle) * 0.1);
+  crownGroup.add(spike);
+}
+// 中间大尖刺
+const bigSpikeGeo = new THREE.ConeGeometry(0.03, 0.15, 8);
+const bigSpike = new THREE.Mesh(bigSpikeGeo, matGold);
+bigSpike.position.set(0, 0.08, 0.1);
+crownGroup.add(bigSpike);
+
+gaoWenGroup.add(crownGroup);
+
+// -- 手臂 --
+function createArm(side) {
+  const armGroup = new THREE.Group();
+  const upperGeo = new THREE.CylinderGeometry(0.04, 0.045, 0.3, 10);
+  const upper = new THREE.Mesh(upperGeo, matSkin);
+  upper.position.y = 0.45;
+  upper.position.x = side * 0.02;
+  armGroup.add(upper);
+
+  const lowerGeo = new THREE.CylinderGeometry(0.035, 0.04, 0.25, 10);
+  const lower = new THREE.Mesh(lowerGeo, matSkin);
+  lower.position.y = 0.2;
+  lower.position.x = side * 0.04;
+  armGroup.add(lower);
+
+  // 手
+  const handGeo = new THREE.SphereGeometry(0.04, 10, 10);
+  const hand = new THREE.Mesh(handGeo, matSkin);
+  hand.position.y = 0.07;
+  hand.position.x = side * 0.05;
+  armGroup.add(hand);
+
+  armGroup.position.set(side * 0.17, 0.82, 0.02);
+  armGroup.rotation.z = side * 0.2;
+  return armGroup;
+}
+gaoWenGroup.add(createArm(-1));
+gaoWenGroup.add(createArm(1));
+
+// 将高雯加入场景
+scene.add(gaoWenGroup);
+
+// ============ 家具 ============
+
+// -- 圆凳 --
+const stoolGroup = new THREE.Group();
+const stoolSeatGeo = new THREE.CylinderGeometry(0.25, 0.28, 0.15, 24);
+const stoolSeat = new THREE.Mesh(stoolSeatGeo, matStool);
+stoolSeat.position.y = 0.65;
+stoolSeat.castShadow = true;
+stoolGroup.add(stoolSeat);
+
+const stoolCushionGeo = new THREE.CylinderGeometry(0.24, 0.25, 0.08, 24);
+const stoolCushion = new THREE.Mesh(stoolCushionGeo, matPink);
+stoolCushion.position.y = 0.76;
+stoolGroup.add(stoolCushion);
+
+const stoolBaseGeo = new THREE.CylinderGeometry(0.1, 0.22, 0.65, 16);
+const stoolBase = new THREE.Mesh(stoolBaseGeo, matGoldDark);
+stoolBase.position.y = 0.3;
+stoolBase.castShadow = true;
+stoolGroup.add(stoolBase);
+
+const stoolFootGeo = new THREE.CylinderGeometry(0.28, 0.3, 0.05, 20);
+const stoolFoot = new THREE.Mesh(stoolFootGeo, matGold);
+stoolFoot.position.y = 0.03;
+stoolGroup.add(stoolFoot);
+
+stoolGroup.position.set(0, 0, -2.1);
+scene.add(stoolGroup);
+
+// -- 吊灯 --
+const chandelierGroup = new THREE.Group();
+const chandelierRodGeo = new THREE.CylinderGeometry(0.03, 0.04, 0.8, 8);
+const chandelierRod = new THREE.Mesh(chandelierRodGeo, matGold);
+chandelierRod.position.y = 3.6;
+chandelierGroup.add(chandelierRod);
+
+const chandelierBodyGeo = new THREE.SphereGeometry(0.2, 16, 12);
+const chandelierBody = new THREE.Mesh(chandelierBodyGeo, new THREE.MeshStandardMaterial({
+  color:'#fff8e0', roughness:0.1, metalness:0.2, emissive:'#ffe8c0', emissiveIntensity:0.8
+}));
+chandelierBody.position.y = 3.15;
+chandelierGroup.add(chandelierBody);
+
+// 吊灯水晶垂下
+for (let i = 0; i < 8; i++) {
+  const angle = (i / 8) * Math.PI * 2;
+  const crystalGeo = new THREE.ConeGeometry(0.03, 0.2, 6);
+  const crystal = new THREE.Mesh(crystalGeo, new THREE.MeshStandardMaterial({
+    color:'#fffef8', roughness:0.1, metalness:0.1, emissive:'#fff8e0', emissiveIntensity:0.3, transparent:true, opacity:0.7
+  }));
+  crystal.position.set(Math.cos(angle) * 0.16, 2.98, Math.sin(angle) * 0.16);
+  crystal.rotation.z = Math.PI;
+  chandelierGroup.add(crystal);
+}
+
+chandelierGroup.position.set(0, 0, -0.8);
+scene.add(chandelierGroup);
+
+// -- 照片框（墙上）--
+function createPhotoFrame(x, y, z, rotY, color) {
+  const group = new THREE.Group();
+  const frameOuterGeo = new THREE.BoxGeometry(0.5, 0.6, 0.04);
+  const frameOuter = new THREE.Mesh(frameOuterGeo, new THREE.MeshStandardMaterial({ color, roughness:0.3, metalness:0.6 }));
+  group.add(frameOuter);
+  const photoGeo = new THREE.PlaneGeometry(0.38, 0.48);
+  const photo = new THREE.Mesh(photoGeo, new THREE.MeshStandardMaterial({
+    color:'#faf0f0', roughness:0.6, metalness:0
+  }));
+  photo.position.z = 0.025;
+  group.add(photo);
+  group.position.set(x, y, z);
+  group.rotation.y = rotY || 0;
+  return group;
+}
+scene.add(createPhotoFrame(-2.5, 2.4, -3.1, 0.15, '#d4a843'));
+scene.add(createPhotoFrame(-1.5, 2.6, -3.1, -0.1, '#c8b0d0'));
+scene.add(createPhotoFrame(2.3, 2.3, -3.1, -0.12, '#d4a843'));
+
+// ============ 粒子系统 ============
+
+// -- 玫瑰花瓣 --
+const petals = [];
+const petalCount = 55;
+const petalGeo = new THREE.CircleGeometry(0.04, 6);
+const petalColors = ['#f5c0d0', '#e8a0b8', '#f8d0e0', '#e0b0c8', '#f0c8d8', '#d498a8'];
+
+for (let i = 0; i < petalCount; i++) {
+  const color = petalColors[Math.floor(Math.random() * petalColors.length)];
+  const mat = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.8, depthWrite: false });
+  const petal = new THREE.Mesh(petalGeo, mat);
+  petal.position.set(
+    (Math.random() - 0.5) * 7,
+    Math.random() * 4.5,
+    (Math.random() - 0.5) * 5 - 0.5
+  );
+  petal.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+  petal.userData = {
+    speedY: 0.003 + Math.random() * 0.012,
+    speedX: (Math.random() - 0.5) * 0.008,
+    speedZ: (Math.random() - 0.5) * 0.006,
+    rotSpeed: (Math.random() - 0.5) * 0.02,
+    swayAmp: 0.003 + Math.random() * 0.01,
+    swaySpeed: 0.5 + Math.random() * 1.5,
+    baseY: petal.position.y,
+    minY: -0.2,
+    maxY: 4.5,
+  };
+  scene.add(petal);
+  petals.push(petal);
+}
+
+// -- 金色星光 --
+const sparkles = [];
+const sparkleCount = 35;
+const sparkleGeo = new THREE.SphereGeometry(0.02, 6, 6);
+
+for (let i = 0; i < sparkleCount; i++) {
+  const mat = new THREE.MeshBasicMaterial({
+    color: Math.random() > 0.5 ? '#fffbe8' : '#ffe8c0',
+    transparent: true,
+    opacity: 0.5 + Math.random() * 0.5,
+    depthWrite: false,
+  });
+  const sparkle = new THREE.Mesh(sparkleGeo, mat);
+  sparkle.position.set(
+    (Math.random() - 0.5) * 6,
+    Math.random() * 4,
+    -2.5 + (Math.random() - 0.5) * 3
+  );
+  sparkle.userData = {
+    baseY: sparkle.position.y,
+    phase: Math.random() * Math.PI * 2,
+    speed: 0.02 + Math.random() * 0.04,
+    amp: 0.1 + Math.random() * 0.4,
+  };
+  scene.add(sparkle);
+  sparkles.push(sparkle);
+}
+
+// ============ 交互系统 ============
+const raycaster = new THREE.Raycaster();
+raycaster.far = 8;
+const mouse = new THREE.Vector2();
+let dialogueTimer = null;
+let dialogueQueue = [];
+
+// 高雯语录
+const quotes = [
+  { id: 1, text: '我可是高雯女王！不服来战～ 👑', unlocked: false },
+  { id: 2, text: '我这么好看，为什么要低调？', unlocked: false },
+  { id: 3, text: '你知道吗，我最大的缺点就是太完美了。', unlocked: false },
+  { id: 4, text: '本女王的魅力，无人能挡！✨', unlocked: false },
+  { id: 5, text: '低调？那是什么？可以吃吗？😏', unlocked: false },
+  { id: 6, text: '就算素颜，我也是最美的那个！', unlocked: false },
+  { id: 7, text: '喜欢我的人那么多，你要排队哦～💅', unlocked: false },
+  { id: 8, text: '今天也是被自己美醒的一天呢！💖', unlocked: false },
+];
+
+// 从 localStorage 加载状态
+let hearts = parseInt(localStorage.getItem('gaowen_hearts') || '0');
+let collectedQuotes = JSON.parse(localStorage.getItem('gaowen_quotes') || '[]');
+let interactionCount = parseInt(localStorage.getItem('gaowen_interactions') || '0');
+
+// 恢复语录状态
+quotes.forEach(q => {
+  if (collectedQuotes.includes(q.id)) q.unlocked = true;
+});
+
+function saveState() {
+  localStorage.setItem('gaowen_hearts', hearts.toString());
+  localStorage.setItem('gaowen_quotes', JSON.stringify(collectedQuotes));
+  localStorage.setItem('gaowen_interactions', interactionCount.toString());
+}
+
+function addHeart() {
+  hearts = Math.min(hearts + 1, 25);
+  interactionCount++;
+  updateHeartDisplay();
+
+  // 每 3 次互动解锁一个新语录
+  if (interactionCount % 3 === 0) {
+    const locked = quotes.filter(q => !q.unlocked);
+    if (locked.length > 0) {
+      const toUnlock = locked[Math.floor(Math.random() * locked.length)];
+      toUnlock.unlocked = true;
+      collectedQuotes.push(toUnlock.id);
+      updateQuotePanel();
+      spawnConfetti();
+    }
+  }
+
+  // 满心彩蛋
+  if (hearts >= 25 && hearts % 5 === 0) {
+    spawnConfetti();
+  }
+
+  saveState();
+}
+
+function updateHeartDisplay() {
+  const fullHearts = Math.floor(hearts / 5);
+  const icons = [];
+  for (let i = 0; i < 5; i++) {
+    icons.push(i < fullHearts ? '❤️' : '🤍');
+  }
+  heartIcons.textContent = icons.join('');
+  heartCount.textContent = hearts;
+}
+
+function showDialogue(text) {
+  if (dialogueTimer) clearTimeout(dialogueTimer);
+
+  // 计算气泡屏幕位置
+  const headPos = new THREE.Vector3(0, 1.55, 0);
+  gaoWenGroup.localToWorld(headPos);
+  const projected = headPos.clone().project(camera);
+
+  if (projected.z > 1) {
+    // 在相机后方，隐藏
+    dialogueBubble.classList.remove('show');
+    return;
+  }
+
+  const sx = (projected.x * 0.5 + 0.5) * window.innerWidth;
+  const sy = (-projected.y * 0.5 + 0.5) * window.innerHeight;
+
+  dialogueBubble.textContent = text;
+  dialogueBubble.style.left = Math.max(10, Math.min(sx - 100, window.innerWidth - 290)) + 'px';
+  dialogueBubble.style.top = Math.max(10, sy - 80) + 'px';
+  dialogueBubble.classList.add('show');
+
+  dialogueTimer = setTimeout(() => {
+    dialogueBubble.classList.remove('show');
+  }, 3500);
+}
+
+function updateQuotePanel() {
+  quoteList.innerHTML = '';
+  quotes.forEach(q => {
+    const card = document.createElement('div');
+    card.className = 'quote-card' + (q.unlocked ? '' : ' locked');
+    card.innerHTML = `<div class="q-text">${q.unlocked ? q.text : '🔒 继续互动解锁这条语录...'}</div>`;
+    quoteList.appendChild(card);
+  });
+  const collected = quotes.filter(q => q.unlocked).length;
+  qProgress.textContent = `已收集 ${collected} / 8`;
+  if (collected > 0) {
+    quoteBadge.style.display = 'flex';
+    quoteBadge.textContent = collected;
+  }
+}
+
+function spawnConfetti() {
+  const emojis = ['👑', '✨', '💖', '🌟', '💎', '🎀', '💫', '🌸'];
+  for (let i = 0; i < 20; i++) {
+    const el = document.createElement('div');
+    el.className = 'confetti-particle';
+    el.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+    el.style.left = Math.random() * 90 + '%';
+    el.style.top = -(Math.random() * 40) + 'px';
+    el.style.animationDuration = (1.5 + Math.random() * 2) + 's';
+    el.style.animationDelay = Math.random() * 0.5 + 's';
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 3000);
+  }
+}
+
+// ============ 点击处理 ============
+function getIntersections(event) {
+  const x = (event.clientX / window.innerWidth) * 2 - 1;
+  const y = -(event.clientY / window.innerHeight) * 2 + 1;
+  mouse.set(x, y);
+  raycaster.setFromCamera(mouse, camera);
+  return raycaster.intersectObjects(gaoWenGroup.children, true);
+}
+
+function handleClick(event) {
+  // 忽略 UI 元素上的点击
+  if (event.target.closest('#quote-btn') || event.target.closest('#quote-panel') ||
+      event.target.closest('#panel-overlay') || event.target.closest('#heart-meter') ||
+      event.target.closest('#title-bar')) return;
+
+  const hits = getIntersections(event);
+  if (hits.length > 0) {
+    // 点击到了高雯
+    addHeart();
+    const unlockedQuotes = quotes.filter(q => q.unlocked);
+    if (unlockedQuotes.length > 0) {
+      const q = unlockedQuotes[Math.floor(Math.random() * unlockedQuotes.length)];
+      showDialogue(q.text);
+    } else {
+      showDialogue(quotes[0].text); // 第一条默认解锁
+      if (!collectedQuotes.includes(1)) {
+        quotes[0].unlocked = true;
+        collectedQuotes.push(1);
+        updateQuotePanel();
+      }
+    }
+
+    // 点击反馈动画 - 皇冠短暂放大
+    crownGroup.scale.set(1.2, 1.2, 1.2);
+    setTimeout(() => crownGroup.scale.set(1, 1, 1), 200);
+  }
+}
+
+window.addEventListener('click', handleClick);
+
+// ============ 摄像机轨道控制 ============
+let orbitTheta = Math.PI / 3;      // 水平角
+let orbitPhi = Math.PI / 5;        // 垂直角
+let orbitRadius = 5.5;
+const orbitTarget = new THREE.Vector3(0, 1.2, -1.5);
+let isDragging = false;
+let prevMouseX = 0;
+let prevMouseY = 0;
+let autoRotate = true;
+let autoRotateTimer = null;
+let pinchStartDist = 0;
+let pinchStartRadius = 0;
+
+function updateCameraPosition() {
+  const sp = Math.sin(orbitPhi);
+  const cp = Math.cos(orbitPhi);
+  const st = Math.sin(orbitTheta);
+  const ct = Math.cos(orbitTheta);
+  camera.position.set(
+    orbitTarget.x + orbitRadius * cp * st,
+    orbitTarget.y + orbitRadius * sp,
+    orbitTarget.z + orbitRadius * cp * ct
+  );
+  camera.lookAt(orbitTarget);
+}
+
+function startAutoRotate() {
+  if (autoRotateTimer) clearTimeout(autoRotateTimer);
+  autoRotateTimer = setTimeout(() => { autoRotate = true; }, 2500);
+}
+
+// 鼠标事件
+window.addEventListener('mousedown', (e) => {
+  if (e.target.closest('#quote-btn') || e.target.closest('#quote-panel') ||
+      e.target.closest('#panel-overlay') || e.target.closest('#heart-meter')) return;
+  isDragging = true;
+  autoRotate = false;
+  prevMouseX = e.clientX;
+  prevMouseY = e.clientY;
+});
+
+window.addEventListener('mousemove', (e) => {
+  if (!isDragging) return;
+  const dx = e.clientX - prevMouseX;
+  const dy = e.clientY - prevMouseY;
+  orbitTheta -= dx * 0.005;
+  orbitPhi -= dy * 0.005;
+  orbitPhi = THREE.MathUtils.clamp(orbitPhi, -0.6, 1.2);
+  prevMouseX = e.clientX;
+  prevMouseY = e.clientY;
+  updateCameraPosition();
+  startAutoRotate();
+});
+
+window.addEventListener('mouseup', () => { isDragging = false; });
+
+window.addEventListener('wheel', (e) => {
+  orbitRadius += e.deltaY * 0.01;
+  orbitRadius = THREE.MathUtils.clamp(orbitRadius, 3, 8.5);
+  updateCameraPosition();
+  startAutoRotate();
+  autoRotate = false;
+});
+
+// 触控事件
+window.addEventListener('touchstart', (e) => {
+  if (e.target.closest('#quote-btn') || e.target.closest('#quote-panel') ||
+      e.target.closest('#panel-overlay')) return;
+
+  if (e.touches.length === 1) {
+    isDragging = true;
+    autoRotate = false;
+    prevMouseX = e.touches[0].clientX;
+    prevMouseY = e.touches[0].clientY;
+  } else if (e.touches.length === 2) {
+    isDragging = false;
+    const dx = e.touches[0].clientX - e.touches[1].clientX;
+    const dy = e.touches[0].clientY - e.touches[1].clientY;
+    pinchStartDist = Math.sqrt(dx * dx + dy * dy);
+    pinchStartRadius = orbitRadius;
+  }
+}, { passive: false });
+
+window.addEventListener('touchmove', (e) => {
+  if (e.touches.length === 1 && isDragging) {
+    const dx = e.touches[0].clientX - prevMouseX;
+    const dy = e.touches[0].clientY - prevMouseY;
+    orbitTheta -= dx * 0.005;
+    orbitPhi -= dy * 0.005;
+    orbitPhi = THREE.MathUtils.clamp(orbitPhi, -0.6, 1.2);
+    prevMouseX = e.touches[0].clientX;
+    prevMouseY = e.touches[0].clientY;
+    updateCameraPosition();
+    startAutoRotate();
+  } else if (e.touches.length === 2) {
+    const dx = e.touches[0].clientX - e.touches[1].clientX;
+    const dy = e.touches[0].clientY - e.touches[1].clientY;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    const scale = pinchStartDist / Math.max(dist, 1);
+    orbitRadius = THREE.MathUtils.clamp(pinchStartRadius * scale, 3, 8.5);
+    updateCameraPosition();
+    startAutoRotate();
+    autoRotate = false;
+  }
+}, { passive: false });
+
+window.addEventListener('touchend', () => {
+  isDragging = false;
+  pinchStartDist = 0;
+});
+
+// ============ UI 面板控制 ============
+function openQuotePanel() {
+  quotePanel.classList.add('open');
+  panelOverlay.classList.add('show');
+}
+
+function closeQuotePanelFn() {
+  quotePanel.classList.remove('open');
+  panelOverlay.classList.remove('show');
+}
+
+quoteBtn.addEventListener('click', openQuotePanel);
+closeQuotePanel.addEventListener('click', closeQuotePanelFn);
+panelOverlay.addEventListener('click', closeQuotePanelFn);
+
+// 键盘 E 键也可以触发互动（当靠近高雯时）
+let eWas = false;
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'e' || e.key === 'E') {
+    if (!eWas) {
+      eWas = true;
+      // 模拟点击高雯
+      const headPos = new THREE.Vector3(0, 1.2, 0);
+      gaoWenGroup.localToWorld(headPos);
+      const dist = camera.position.distanceTo(headPos);
+      if (dist < 5) {
+        addHeart();
+        const unlockedQuotes = quotes.filter(q => q.unlocked);
+        if (unlockedQuotes.length > 0) {
+          showDialogue(unlockedQuotes[Math.floor(Math.random() * unlockedQuotes.length)].text);
+        }
+        crownGroup.scale.set(1.2, 1.2, 1.2);
+        setTimeout(() => crownGroup.scale.set(1, 1, 1), 200);
+      }
+    }
+  }
+  if (e.key === 'Escape') {
+    closeQuotePanelFn();
+  }
+});
+window.addEventListener('keyup', (e) => {
+  if (e.key === 'e' || e.key === 'E') eWas = false;
+});
+
+// ============ 动画循环 ============
+const clock = new THREE.Clock();
+
+function animate(time) {
+  requestAnimationFrame(animate);
+
+  const dt = Math.min(clock.getDelta(), 0.1);
+  const t = time * 0.001;
+
+  // 自动旋转
+  if (autoRotate) {
+    orbitTheta += dt * 0.15;
+    updateCameraPosition();
+  }
+
+  // 灯泡闪烁
+  bulbs.forEach(bulb => {
+    const ud = bulb.userData;
+    const flicker = 1 + Math.sin(t * 3.5 + ud.phase) * 0.15 + Math.sin(t * 7.3 + ud.phase * 1.7) * 0.1;
+    bulb.material.emissiveIntensity = ud.baseIntensity * flicker;
+  });
+
+  // 吊灯微动
+  chandelierBody.material.emissiveIntensity = 0.7 + Math.sin(t * 2) * 0.15;
+
+  // 花瓣动画
+  petals.forEach(petal => {
+    const ud = petal.userData;
+    petal.position.y -= ud.speedY;
+    petal.position.x += Math.sin(t * ud.swaySpeed + ud.baseY) * ud.swayAmp;
+    petal.position.z += Math.cos(t * ud.swaySpeed * 0.7 + ud.baseY) * ud.swayAmp * 0.7;
+    petal.rotation.z += ud.rotSpeed;
+    petal.rotation.x += ud.rotSpeed * 0.6;
+    if (petal.position.y < ud.minY) {
+      petal.position.y = ud.maxY;
+      petal.position.x = (Math.random() - 0.5) * 7;
+      petal.position.z = (Math.random() - 0.5) * 5 - 0.5;
+    }
+  });
+
+  // 星光动画
+  sparkles.forEach(sparkle => {
+    const ud = sparkle.userData;
+    sparkle.position.y = ud.baseY + Math.sin(t * ud.speed + ud.phase) * ud.amp;
+    sparkle.material.opacity = 0.3 + Math.abs(Math.sin(t * ud.speed * 1.5 + ud.phase)) * 0.7;
+  });
+
+  // 高雯微动（呼吸感）
+  const breathe = 1 + Math.sin(t * 1.8) * 0.008;
+  torso.scale.set(breathe, breathe, breathe);
+  head.position.y = 1.2 + Math.sin(t * 1.8) * 0.005;
+
+  // 头发微动
+  longHair.rotation.x = 0.15 + Math.sin(t * 2.2) * 0.03;
+  hairLeft.rotation.z = 0.35 + Math.sin(t * 2.5) * 0.04;
+  hairRight.rotation.z = -0.35 + Math.sin(t * 2.5 + 0.5) * 0.04;
+
+  // 互动提示（距离检测）
+  const headWorldPos = new THREE.Vector3(0, 1.2, 0);
+  gaoWenGroup.localToWorld(headWorldPos);
+  const distToCamera = camera.position.distanceTo(headWorldPos);
+  if (distToCamera < 5.5) {
+    interactHint.classList.add('show');
+    if (distToCamera < 3.5) {
+      interactHint.textContent = '👆 点击高雯女王与她互动（或按 E 键）';
+    } else {
+      interactHint.textContent = '👆 靠近一点，点击高雯女王互动吧';
+    }
+  } else {
+    interactHint.classList.remove('show');
+  }
+
+  // 渲染
+  composer.render();
+}
+
+// ============ 窗口调整 ============
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
+  // 重新计算对话气泡位置
+  if (dialogueBubble.classList.contains('show')) {
+    dialogueBubble.classList.remove('show');
+  }
+});
+
+// ============ 启动 ============
+updateHeartDisplay();
+updateQuotePanel();
+updateCameraPosition();
+
+// 第一条语录默认解锁提示
+if (!collectedQuotes.includes(1)) {
+  quotes[0].unlocked = true;
+  collectedQuotes.push(1);
+  updateQuotePanel();
+  saveState();
+}
+
+// 加载过渡
+setTimeout(() => {
+  loading.classList.add('hidden');
+  // 初始欢迎对话
+  setTimeout(() => {
+    const welcomeMsgs = [
+      '欢迎来到我的女王宫殿！我是高雯～ 👑',
+      '听说你是倩倩？我的忠实粉丝？😏',
+    ];
+    showDialogue(welcomeMsgs[Math.floor(Math.random() * welcomeMsgs.length)]);
+  }, 800);
+}, 1000);
+
+// 开始渲染
+requestAnimationFrame(animate);
+
+console.log('👑 高雯女王宫殿已就绪！');
+console.log('  🖱️ 拖拽旋转 | 滚轮缩放 | 点击高雯互动 | 按 E 键靠近互动');
+console.log('  💬 右侧按钮查看女王语录集');
+console.log('  ❤️ 好感度: ' + hearts + ' | 已收集语录: ' + collectedQuotes.length + '/8');
+</script>
+</body>
+</html>
